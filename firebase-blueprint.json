@@ -1,0 +1,328 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private user account containing PII restricted to owner and admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["active", "blocked"] },
+        "languagePref": { "type": "string", "maxLength": 32 },
+        "themePref": { "type": "string", "enum": ["dark", "light"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "username", "email", "status", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII profile safe for display beside published poetry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_]+$" },
+        "bio": { "type": "string", "maxLength": 500 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "poetryCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "username", "createdAt", "updatedAt"]
+    },
+    "UsernameRegistry": {
+      "title": "UsernameRegistry",
+      "description": "Guarantees unique usernames across all accounts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "Role": {
+      "title": "Role",
+      "description": "Server/Admin managed RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin", "customer"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "updatedAt"]
+    },
+    "PublicPoetry": {
+      "title": "PublicPoetry",
+      "description": "Approved poetry in the shared public library.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "poetName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 2, "maxLength": 10000 },
+        "language": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["approved", "hidden"] },
+        "isFeatured": { "type": "boolean" },
+        "isDaily": { "type": "boolean" },
+        "isTrending": { "type": "boolean" },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "poetName", "text", "language", "categoryId", "authorId", "authorUsername", "status", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "CustomerPoetry": {
+      "title": "CustomerPoetry",
+      "description": "User personal, draft, private, pending, rejected, or approved poetry submissions.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "poetName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "text": { "type": "string", "minLength": 2, "maxLength": 10000 },
+        "language": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUsername": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "visibility": { "type": "string", "enum": ["private", "public_request"] },
+        "status": { "type": "string", "enum": ["draft", "private", "pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "publicPoetryId": { "type": "string", "maxLength": 128 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "poetName", "text", "language", "categoryId", "ownerId", "ownerUsername", "visibility", "status", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Poetry categories managed by admin.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 80 },
+        "nameUr": { "type": "string", "maxLength": 120 },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "descriptionUr": { "type": "string", "maxLength": 500 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "nameUr", "nameEn", "sortOrder", "isActive", "updatedAt"]
+    },
+    "Language": {
+      "title": "Language",
+      "description": "Supported poetry languages managed by admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32 },
+        "nameUr": { "type": "string", "maxLength": 80 },
+        "nameNative": { "type": "string", "maxLength": 80 },
+        "direction": { "type": "string", "enum": ["rtl", "ltr"] },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["code", "nameUr", "nameNative", "direction", "isActive"]
+    },
+    "Like": {
+      "title": "Like",
+      "description": "User like on a public poem.",
+      "type": "object",
+      "properties": {
+        "poetryId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["poetryId", "userId", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Public comment on a poem.",
+      "type": "object",
+      "properties": {
+        "poetryId": { "type": "string", "maxLength": 128 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorUsername": { "type": "string", "maxLength": 60 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["poetryId", "authorId", "authorUsername", "text", "createdAt"]
+    },
+    "Favourite": {
+      "title": "Favourite",
+      "description": "User saved favourite poem.",
+      "type": "object",
+      "properties": {
+        "poetryId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "poetName": { "type": "string", "maxLength": 120 },
+        "text": { "type": "string", "maxLength": 10000 },
+        "categoryId": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["poetryId", "userId", "title", "poetName", "text", "categoryId", "language", "createdAt"]
+    },
+    "Collection": {
+      "title": "Collection",
+      "description": "Personal user poetry collection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "createdAt", "updatedAt"]
+    },
+    "CollectionItem": {
+      "title": "CollectionItem",
+      "description": "Poem item inside a personal collection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "collectionId": { "type": "string", "maxLength": 128 },
+        "poetryId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "poetName": { "type": "string", "maxLength": 120 },
+        "text": { "type": "string", "maxLength": 10000 },
+        "categoryId": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "collectionId", "poetryId", "title", "poetName", "text", "categoryId", "language", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for user or admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "audience": { "type": "string", "enum": ["user", "admin"] },
+        "type": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 800 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "audience", "type", "title", "message", "isRead", "createdAt"]
+    },
+    "AiConversation": {
+      "title": "AiConversation",
+      "description": "Private AI chat conversation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "model": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "model", "createdAt", "updatedAt"]
+    },
+    "AiMessage": {
+      "title": "AiMessage",
+      "description": "Private AI chat message inside a user conversation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "language": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "conversationId", "role", "content", "language", "createdAt"]
+    },
+    "AiUsageRecord": {
+      "title": "AiUsageRecord",
+      "description": "Audit log of AI poetry generations for usage reports.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "feature": { "type": "string", "maxLength": 80 },
+        "model": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["success", "quota_exceeded", "error"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "feature", "model", "status", "createdAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "User report flagging inappropriate poetry or comments.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "maxLength": 128 },
+        "poetryId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "poetryId", "reason", "status", "createdAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 180 },
+        "action": { "type": "string", "maxLength": 100 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminId", "adminEmail", "action", "targetType", "targetId", "createdAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Publicly readable site configuration controlled by admin.",
+      "type": "object",
+      "properties": {
+        "siteNameUr": { "type": "string", "maxLength": 120 },
+        "siteNameEn": { "type": "string", "maxLength": 120 },
+        "taglineUr": { "type": "string", "maxLength": 240 },
+        "announcementUr": { "type": "string", "maxLength": 500 },
+        "featuredPoemId": { "type": "string", "maxLength": 128 },
+        "dailyPoemId": { "type": "string", "maxLength": 128 },
+        "aiModel": { "type": "string", "maxLength": 80 },
+        "aiEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteNameUr", "siteNameEn", "taglineUr", "aiModel", "aiEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "User" }, "description": "Private user PII and settings." },
+    "/userProfiles/{userId}": { "schema": { "$ref": "UserProfile" }, "description": "Public non-PII user profiles." },
+    "/usernames/{username}": { "schema": { "$ref": "UsernameRegistry" }, "description": "Unique username locks." },
+    "/roles/{userId}": { "schema": { "$ref": "Role" }, "description": "Admin-managed role documents." },
+    "/poetry/{poetryId}": { "schema": { "$ref": "PublicPoetry" }, "description": "Shared public approved poetry library." },
+    "/customerPoetry/{poetryId}": { "schema": { "$ref": "CustomerPoetry" }, "description": "Personal customer poetry and approval queue." },
+    "/categories/{categoryId}": { "schema": { "$ref": "Category" }, "description": "Poetry categories." },
+    "/languages/{languageId}": { "schema": { "$ref": "Language" }, "description": "Supported languages." },
+    "/likes/{likeId}": { "schema": { "$ref": "Like" }, "description": "Poem likes." },
+    "/comments/{commentId}": { "schema": { "$ref": "Comment" }, "description": "Poem comments." },
+    "/favourites/{favId}": { "schema": { "$ref": "Favourite" }, "description": "Private favourite poems." },
+    "/collections/{collectionId}": { "schema": { "$ref": "Collection" }, "description": "Private collections." },
+    "/collectionItems/{itemId}": { "schema": { "$ref": "CollectionItem" }, "description": "Items inside private collections." },
+    "/notifications/{notifId}": { "schema": { "$ref": "Notification" }, "description": "In-app notifications." },
+    "/aiConversations/{convId}": { "schema": { "$ref": "AiConversation" }, "description": "Private AI chat threads." },
+    "/aiMessages/{msgId}": { "schema": { "$ref": "AiMessage" }, "description": "Private AI messages." },
+    "/aiUsageRecords/{recordId}": { "schema": { "$ref": "AiUsageRecord" }, "description": "AI usage telemetry records." },
+    "/contentReports/{reportId}": { "schema": { "$ref": "ContentReport" }, "description": "Content moderation reports." },
+    "/adminLogs/{logId}": { "schema": { "$ref": "AdminLog" }, "description": "Admin activity logs." },
+    "/websiteSettings/{settingId}": { "schema": { "$ref": "WebsiteSettings" }, "description": "Website settings." }
+  }
+}

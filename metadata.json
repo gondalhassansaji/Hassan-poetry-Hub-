@@ -1,0 +1,6 @@
+{
+  "name": "HASSAN POETRY HUB",
+  "description": "حسن پوئٹری ہب — شاعری کی دنیا، آپ کے اپنے انداز میں۔ اردو، پنجابی، انگریزی، ہندی اور عربی شاعری کا مکمل پلیٹ فارم مع AI شاعری اسسٹنٹ، آف لائن مطالعہ اور امیج اسٹوڈیو۔",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,551 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'gondalhassansajid141@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation helpers (synced with firebase-blueprint.json)
+    function isValidUser(d) {
+      return d.keys().hasAll(['uid', 'fullName', 'username', 'email', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'fullName', 'username', 'email', 'bio', 'photoURL', 'status', 'languagePref', 'themePref', 'createdAt', 'updatedAt'])
+        && d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128
+        && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 120
+        && d.username is string && d.username.size() >= 2 && d.username.size() <= 40 && d.username.matches('^[a-zA-Z0-9_]+$')
+        && d.email is string && d.email.size() >= 3 && d.email.size() <= 180
+        && (!('bio' in d) || (d.bio is string && d.bio.size() <= 500))
+        && (!('photoURL' in d) || (d.photoURL is string && d.photoURL.size() <= 1000))
+        && d.status in ['active', 'blocked']
+        && (!('languagePref' in d) || (d.languagePref is string && d.languagePref.size() <= 32))
+        && (!('themePref' in d) || (d.themePref in ['dark', 'light']))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'fullName', 'username', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'fullName', 'username', 'bio', 'photoURL', 'poetryCount', 'createdAt', 'updatedAt'])
+        && d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128
+        && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 120
+        && d.username is string && d.username.size() >= 2 && d.username.size() <= 40 && d.username.matches('^[a-zA-Z0-9_]+$')
+        && (!('bio' in d) || (d.bio is string && d.bio.size() <= 500))
+        && (!('photoURL' in d) || (d.photoURL is string && d.photoURL.size() <= 1000))
+        && (!('poetryCount' in d) || (d.poetryCount is number && d.poetryCount >= 0))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidUsernameReg(d) {
+      return d.keys().hasAll(['uid', 'username', 'createdAt'])
+        && d.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128
+        && d.username is string && d.username.size() >= 2 && d.username.size() <= 40 && d.username.matches('^[a-zA-Z0-9_]+$')
+        && d.createdAt is timestamp;
+    }
+
+    function isValidRole(d) {
+      return d.keys().hasAll(['uid', 'role', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'role', 'updatedAt'])
+        && d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128
+        && d.role in ['admin', 'customer']
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidPublicPoetry(d) {
+      return d.keys().hasAll(['title', 'poetName', 'text', 'language', 'categoryId', 'authorId', 'authorUsername', 'status', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['title', 'poetName', 'text', 'language', 'categoryId', 'authorId', 'authorUsername', 'status', 'isFeatured', 'isDaily', 'isTrending', 'likesCount', 'commentsCount', 'imageUrl', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+        && d.poetName is string && d.poetName.size() >= 1 && d.poetName.size() <= 120
+        && d.text is string && d.text.size() >= 2 && d.text.size() <= 10000
+        && d.language is string && d.language.size() >= 2 && d.language.size() <= 40
+        && d.categoryId is string && d.categoryId.size() >= 1 && d.categoryId.size() <= 80
+        && d.authorId is string && d.authorId.size() >= 1 && d.authorId.size() <= 128
+        && d.authorUsername is string && d.authorUsername.size() >= 1 && d.authorUsername.size() <= 60
+        && d.status in ['approved', 'hidden']
+        && (!('isFeatured' in d) || d.isFeatured is bool)
+        && (!('isDaily' in d) || d.isDaily is bool)
+        && (!('isTrending' in d) || d.isTrending is bool)
+        && d.likesCount is number && d.likesCount >= 0
+        && d.commentsCount is number && d.commentsCount >= 0
+        && (!('imageUrl' in d) || (d.imageUrl is string && d.imageUrl.size() <= 1000))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidCustomerPoetry(d) {
+      return d.keys().hasAll(['title', 'poetName', 'text', 'language', 'categoryId', 'ownerId', 'ownerUsername', 'visibility', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['title', 'poetName', 'text', 'language', 'categoryId', 'ownerId', 'ownerUsername', 'visibility', 'status', 'adminNote', 'publicPoetryId', 'imageUrl', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+        && d.poetName is string && d.poetName.size() >= 1 && d.poetName.size() <= 120
+        && d.text is string && d.text.size() >= 2 && d.text.size() <= 10000
+        && d.language is string && d.language.size() >= 2 && d.language.size() <= 40
+        && d.categoryId is string && d.categoryId.size() >= 1 && d.categoryId.size() <= 80
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.ownerUsername is string && d.ownerUsername.size() >= 1 && d.ownerUsername.size() <= 60
+        && d.visibility in ['private', 'public_request']
+        && d.status in ['draft', 'private', 'pending', 'approved', 'rejected']
+        && (!('adminNote' in d) || (d.adminNote is string && d.adminNote.size() <= 1000))
+        && (!('publicPoetryId' in d) || (d.publicPoetryId is string && d.publicPoetryId.size() <= 128))
+        && (!('imageUrl' in d) || (d.imageUrl is string && d.imageUrl.size() <= 1000))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidCategory(d) {
+      return d.keys().hasAll(['slug', 'nameUr', 'nameEn', 'sortOrder', 'isActive', 'updatedAt'])
+        && d.keys().hasOnly(['slug', 'nameUr', 'nameEn', 'descriptionUr', 'sortOrder', 'isActive', 'updatedAt'])
+        && d.slug is string && d.slug.size() >= 1 && d.slug.size() <= 80
+        && d.nameUr is string && d.nameUr.size() >= 1 && d.nameUr.size() <= 120
+        && d.nameEn is string && d.nameEn.size() >= 1 && d.nameEn.size() <= 120
+        && (!('descriptionUr' in d) || (d.descriptionUr is string && d.descriptionUr.size() <= 500))
+        && d.sortOrder is number
+        && d.isActive is bool
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidLanguage(d) {
+      return d.keys().hasAll(['code', 'nameUr', 'nameNative', 'direction', 'isActive'])
+        && d.keys().hasOnly(['code', 'nameUr', 'nameNative', 'direction', 'isActive'])
+        && d.code is string && d.code.size() >= 1 && d.code.size() <= 32
+        && d.nameUr is string && d.nameUr.size() >= 1 && d.nameUr.size() <= 80
+        && d.nameNative is string && d.nameNative.size() >= 1 && d.nameNative.size() <= 80
+        && d.direction in ['rtl', 'ltr']
+        && d.isActive is bool;
+    }
+
+    function isValidLike(d) {
+      return d.keys().hasAll(['poetryId', 'userId', 'createdAt'])
+        && d.keys().hasOnly(['poetryId', 'userId', 'createdAt'])
+        && d.poetryId is string && d.poetryId.size() >= 1 && d.poetryId.size() <= 128
+        && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && d.createdAt is timestamp;
+    }
+
+    function isValidComment(d) {
+      return d.keys().hasAll(['poetryId', 'authorId', 'authorUsername', 'text', 'createdAt'])
+        && d.keys().hasOnly(['poetryId', 'authorId', 'authorUsername', 'text', 'createdAt'])
+        && d.poetryId is string && d.poetryId.size() >= 1 && d.poetryId.size() <= 128
+        && d.authorId is string && d.authorId.size() >= 1 && d.authorId.size() <= 128
+        && d.authorUsername is string && d.authorUsername.size() >= 1 && d.authorUsername.size() <= 60
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 1000
+        && d.createdAt is timestamp;
+    }
+
+    function isValidFavourite(d) {
+      return d.keys().hasAll(['poetryId', 'userId', 'title', 'poetName', 'text', 'categoryId', 'language', 'createdAt'])
+        && d.keys().hasOnly(['poetryId', 'userId', 'title', 'poetName', 'text', 'categoryId', 'language', 'createdAt'])
+        && d.poetryId is string && d.poetryId.size() >= 1 && d.poetryId.size() <= 128
+        && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+        && d.poetName is string && d.poetName.size() >= 1 && d.poetName.size() <= 120
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 10000
+        && d.categoryId is string && d.categoryId.size() >= 1 && d.categoryId.size() <= 80
+        && d.language is string && d.language.size() >= 1 && d.language.size() <= 40
+        && d.createdAt is timestamp;
+    }
+
+    function isValidCollection(d) {
+      return d.keys().hasAll(['ownerId', 'name', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'name', 'description', 'createdAt', 'updatedAt'])
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 120
+        && (!('description' in d) || (d.description is string && d.description.size() <= 400))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidCollectionItem(d) {
+      return d.keys().hasAll(['ownerId', 'collectionId', 'poetryId', 'title', 'poetName', 'text', 'categoryId', 'language', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'collectionId', 'poetryId', 'title', 'poetName', 'text', 'categoryId', 'language', 'createdAt'])
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.collectionId is string && d.collectionId.size() >= 1 && d.collectionId.size() <= 128
+        && d.poetryId is string && d.poetryId.size() >= 1 && d.poetryId.size() <= 128
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+        && d.poetName is string && d.poetName.size() >= 1 && d.poetName.size() <= 120
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 10000
+        && d.categoryId is string && d.categoryId.size() >= 1 && d.categoryId.size() <= 80
+        && d.language is string && d.language.size() >= 1 && d.language.size() <= 40
+        && d.createdAt is timestamp;
+    }
+
+    function isValidNotification(d) {
+      return d.keys().hasAll(['userId', 'audience', 'type', 'title', 'message', 'isRead', 'createdAt'])
+        && d.keys().hasOnly(['userId', 'audience', 'type', 'title', 'message', 'isRead', 'createdAt'])
+        && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && d.audience in ['user', 'admin']
+        && d.type is string && d.type.size() >= 1 && d.type.size() <= 40
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 160
+        && d.message is string && d.message.size() >= 1 && d.message.size() <= 800
+        && d.isRead is bool
+        && d.createdAt is timestamp;
+    }
+
+    function isValidAiConversation(d) {
+      return d.keys().hasAll(['ownerId', 'title', 'model', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'title', 'model', 'createdAt', 'updatedAt'])
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 160
+        && d.model is string && d.model.size() >= 1 && d.model.size() <= 80
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAiMessage(d) {
+      return d.keys().hasAll(['ownerId', 'conversationId', 'role', 'content', 'language', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'conversationId', 'role', 'content', 'language', 'createdAt'])
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.conversationId is string && d.conversationId.size() >= 1 && d.conversationId.size() <= 128
+        && d.role in ['user', 'assistant']
+        && d.content is string && d.content.size() >= 1 && d.content.size() <= 12000
+        && d.language is string && d.language.size() >= 1 && d.language.size() <= 40
+        && d.createdAt is timestamp;
+    }
+
+    function isValidAiUsageRecord(d) {
+      return d.keys().hasAll(['ownerId', 'feature', 'model', 'status', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'feature', 'model', 'status', 'createdAt'])
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.feature is string && d.feature.size() >= 1 && d.feature.size() <= 80
+        && d.model is string && d.model.size() >= 1 && d.model.size() <= 80
+        && d.status in ['success', 'quota_exceeded', 'error']
+        && d.createdAt is timestamp;
+    }
+
+    function isValidContentReport(d) {
+      return d.keys().hasAll(['reporterId', 'poetryId', 'reason', 'status', 'createdAt'])
+        && d.keys().hasOnly(['reporterId', 'poetryId', 'reason', 'details', 'status', 'createdAt'])
+        && d.reporterId is string && d.reporterId.size() >= 1 && d.reporterId.size() <= 128
+        && d.poetryId is string && d.poetryId.size() >= 1 && d.poetryId.size() <= 128
+        && d.reason is string && d.reason.size() >= 1 && d.reason.size() <= 120
+        && (!('details' in d) || (d.details is string && d.details.size() <= 1000))
+        && d.status in ['open', 'resolved', 'dismissed']
+        && d.createdAt is timestamp;
+    }
+
+    function isValidAdminLog(d) {
+      return d.keys().hasAll(['adminId', 'adminEmail', 'action', 'targetType', 'targetId', 'createdAt'])
+        && d.keys().hasOnly(['adminId', 'adminEmail', 'action', 'targetType', 'targetId', 'details', 'createdAt'])
+        && d.adminId is string && d.adminId.size() >= 1 && d.adminId.size() <= 128
+        && d.adminEmail is string && d.adminEmail.size() >= 1 && d.adminEmail.size() <= 180
+        && d.action is string && d.action.size() >= 1 && d.action.size() <= 100
+        && d.targetType is string && d.targetType.size() >= 1 && d.targetType.size() <= 60
+        && d.targetId is string && d.targetId.size() >= 1 && d.targetId.size() <= 128
+        && (!('details' in d) || (d.details is string && d.details.size() <= 600))
+        && d.createdAt is timestamp;
+    }
+
+    function isValidWebsiteSettings(d) {
+      return d.keys().hasAll(['siteNameUr', 'siteNameEn', 'taglineUr', 'aiModel', 'aiEnabled', 'updatedAt'])
+        && d.keys().hasOnly(['siteNameUr', 'siteNameEn', 'taglineUr', 'announcementUr', 'featuredPoemId', 'dailyPoemId', 'aiModel', 'aiEnabled', 'updatedAt'])
+        && d.siteNameUr is string && d.siteNameUr.size() >= 1 && d.siteNameUr.size() <= 120
+        && d.siteNameEn is string && d.siteNameEn.size() >= 1 && d.siteNameEn.size() <= 120
+        && d.taglineUr is string && d.taglineUr.size() >= 1 && d.taglineUr.size() <= 240
+        && (!('announcementUr' in d) || (d.announcementUr is string && d.announcementUr.size() <= 500))
+        && (!('featuredPoemId' in d) || (d.featuredPoemId is string && d.featuredPoemId.size() <= 128))
+        && (!('dailyPoemId' in d) || (d.dailyPoemId is string && d.dailyPoemId.size() <= 128))
+        && d.aiModel is string && d.aiModel.size() >= 1 && d.aiModel.size() <= 80
+        && d.aiEnabled is bool
+        && d.updatedAt is timestamp;
+    }
+
+    // 1. Admins registry (read own or admin; never self-assign)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 2. Roles (strictly admin controlled; users read own)
+    match /roles/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidRole(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 3. Private Users collection (PII isolated strictly to owner/admin)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isOwner(uid) && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isValidUser(incoming()) && (
+        (isAdmin() && incoming().updatedAt == request.time && incoming().createdAt == existing().createdAt && incoming().uid == existing().uid) ||
+        (isOwner(uid)
+          && incoming().uid == existing().uid
+          && incoming().status == existing().status
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'bio', 'photoURL', 'languagePref', 'themePref', 'updatedAt']))
+      );
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // 4. Public safe UserProfiles (no email/PII)
+    match /userProfiles/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if true;
+      allow create: if isValidId(uid) && isOwner(uid) && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isValidUserProfile(incoming()) && (
+        (isAdmin() && incoming().updatedAt == request.time) ||
+        (isOwner(uid)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'bio', 'photoURL', 'updatedAt']))
+      );
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // 5. Unique username locks
+    match /usernames/{uname} {
+      allow get: if isValidId(uname);
+      allow list: if false;
+      allow create: if isValidId(uname) && isSignedIn() && isValidUsernameReg(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(uname) && (existing().uid == request.auth.uid || isAdmin());
+      allow update: if false;
+    }
+
+    // 6. Public Poetry Library (approved poems readable by everyone)
+    match /poetry/{poetryId} {
+      allow get: if isValidId(poetryId) && (existing().status == 'approved' || isAdmin());
+      allow list: if existing().status == 'approved' || isAdmin();
+      allow create: if isValidId(poetryId) && isAdmin() && isValidPublicPoetry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(poetryId) && isValidPublicPoetry(incoming()) && (
+        (isAdmin() && incoming().updatedAt == request.time && incoming().createdAt == existing().createdAt) ||
+        (isSignedIn() && existing().status == 'approved'
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+          && (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
+        (isSignedIn() && existing().status == 'approved'
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt'])
+          && (incoming().commentsCount == existing().commentsCount + 1 || incoming().commentsCount == existing().commentsCount - 1))
+      );
+      allow delete: if isValidId(poetryId) && isAdmin();
+    }
+
+    // 7. Customer Personal Poetry & Submissions Queue
+    match /customerPoetry/{poetryId} {
+      allow get: if isValidId(poetryId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(poetryId) && isSignedIn() && isValidCustomerPoetry(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status in ['draft', 'private', 'pending']
+        && (!('adminNote' in incoming()) || incoming().adminNote == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(poetryId) && isSignedIn() && isValidCustomerPoetry(incoming()) && (
+        (isAdmin() && incoming().ownerId == existing().ownerId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time) ||
+        (existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status in ['draft', 'private', 'rejected', 'pending']
+          && incoming().status in ['draft', 'private', 'pending']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'poetName', 'text', 'language', 'categoryId', 'visibility', 'status', 'imageUrl', 'updatedAt']))
+      );
+      allow delete: if isValidId(poetryId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // 8. Categories & Languages
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /languages/{languageId} {
+      allow get: if isValidId(languageId);
+      allow list: if true;
+      allow create, update: if isValidId(languageId) && isAdmin() && isValidLanguage(incoming());
+      allow delete: if isValidId(languageId) && isAdmin();
+    }
+
+    // 9. Likes
+    match /likes/{likeId} {
+      allow get: if isValidId(likeId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(likeId) && isSignedIn() && isValidLike(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(likeId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow update: if false;
+    }
+
+    // 10. Comments
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId) && isSignedIn() && isValidComment(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(commentId) && isSignedIn() && (existing().authorId == request.auth.uid || isAdmin());
+      allow update: if false;
+    }
+
+    // 11. Favourites (Owner only)
+    match /favourites/{favId} {
+      allow get: if isValidId(favId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(favId) && isSignedIn() && isValidFavourite(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(favId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow update: if false;
+    }
+
+    // 12. Personal Collections & Items (Owner only)
+    match /collections/{collectionId} {
+      allow get: if isValidId(collectionId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(collectionId) && isSignedIn() && isValidCollection(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(collectionId) && isSignedIn() && isValidCollection(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt']);
+      allow delete: if isValidId(collectionId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    match /collectionItems/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(itemId) && isSignedIn() && isValidCollectionItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/collections/$(incoming().collectionId))
+        && get(/databases/$(database)/documents/collections/$(incoming().collectionId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(itemId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow update: if false;
+    }
+
+    // 13. Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().userId == request.auth.uid || (existing().audience == 'admin' && isAdmin()));
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || (existing().audience == 'admin' && isAdmin()));
+      allow create: if isValidId(notifId) && isSignedIn() && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && (isAdmin() || (incoming().audience == 'admin' && incoming().userId == request.auth.uid));
+      allow update: if isValidId(notifId) && isSignedIn() && isValidNotification(incoming())
+        && (existing().userId == request.auth.uid || (existing().audience == 'admin' && isAdmin()))
+        && incoming().userId == existing().userId
+        && incoming().audience == existing().audience
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isValidId(notifId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 14. Private AI Conversations & Messages (Strictly Owner only)
+    match /aiConversations/{convId} {
+      allow get: if isValidId(convId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(convId) && isSignedIn() && isValidAiConversation(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(convId) && isSignedIn() && isValidAiConversation(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'model', 'updatedAt']);
+      allow delete: if isValidId(convId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    match /aiMessages/{msgId} {
+      allow get: if isValidId(msgId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(msgId) && isSignedIn() && isValidAiMessage(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(msgId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow update: if false;
+    }
+
+    // 15. AI Usage Records
+    match /aiUsageRecords/{recordId} {
+      allow get: if isValidId(recordId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recordId) && isSignedIn() && isValidAiUsageRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
+
+    // 16. Content Reports
+    match /contentReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) && isSignedIn() && isValidContentReport(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidContentReport(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 17. Admin Logs (Strictly Admin only)
+    match /adminLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAdminLog(incoming())
+        && incoming().adminId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 18. Website Settings (Publicly readable 'public' doc; Admin writes)
+    match /websiteSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'public' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidWebsiteSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="96" fill="#0A0A0B"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" stroke="#D4AF37" stroke-opacity="0.28" stroke-width="2"/>
+  <g stroke="#D4AF37" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 364 C216 336 164 328 112 338 L112 186 C164 176 216 184 256 212"/>
+    <path d="M256 364 C296 336 348 328 400 338 L400 186 C348 176 296 184 256 212"/>
+    <line x1="256" y1="212" x2="256" y2="364"/>
+  </g>
+  <path d="M326 112 C278 148 232 204 214 282 L198 324 L240 302 C310 264 348 202 356 128 C356 116 338 104 326 112 Z" fill="#D4AF37"/>
+  <path d="M214 282 C258 228 298 178 334 128" stroke="#0A0A0B" stroke-width="6" stroke-linecap="round"/>
+  <path d="M180 120 L186 138 L204 144 L186 150 L180 168 L174 150 L156 144 L174 138 Z" fill="#E6C65B"/>
+  <path d="M256 88 L260 100 L272 104 L260 108 L256 120 L252 108 L240 104 L252 100 Z" fill="#E6C65B"/>
+  <path d="M386 164 L390 174 L400 178 L390 182 L386 192 L382 182 L372 178 L382 174 Z" fill="#E6C65B"/>
+  <path d="M256 402 L260 412 L270 416 L260 420 L256 430 L252 420 L242 416 L252 412 Z" fill="#E6C65B"/>
+</svg>
